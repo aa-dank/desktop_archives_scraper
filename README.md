@@ -128,6 +128,28 @@ gswin64c --version
 	uv run python -m desktop_archives_scraper.cli --limit 25 --log-level INFO
 	```
 
+## Workstation Launchers
+
+Workstations launch the shared PowerShell scripts with `powershell -ExecutionPolicy Bypass -File`.
+Use the following command for normal scraping:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "N:\PPDO\BS\Records Department\Tools\desktop_archives_scraper\Orchestrator.ps1"
+```
+
+`Orchestrator.ps1` updates local code and dependencies, loads the workstation and shared configuration, and starts the scraper.
+For a targeted run using the image-size failure CSV, use:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "N:\PPDO\BS\Records Department\Tools\desktop_archives_scraper\Scrape-Hashes.ps1" -HashFile "N:\PPDO\BS\Records Department\Tools\desktop_archives_scraper\file_hashes_image_size_failures.csv"
+```
+
+`Scrape-Hashes.ps1` accepts TXT files containing one SHA1 per line or CSV files with a `file_hash` column.
+Add `-PreviewOnly` to validate the list without updating code or connecting to the database.
+The default retry threshold is three; add `-RetryThreshold 5` to include failures with fewer than five recorded attempts.
+Already successful files are skipped.
+See [targeted workstation runs](docs/operations.md#targeted-workstation-runs-from-a-hash-file) for input examples, options, and stopping behavior.
+
 ## Runtime Knobs
 
 - `POLL_BATCH_SIZE`: files fetched per DB poll (default `10`)

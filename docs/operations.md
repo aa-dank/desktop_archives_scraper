@@ -1,5 +1,20 @@
 # Operations
 
+## Launching on Workstations
+
+The standard workstation invocation is `powershell -ExecutionPolicy Bypass -File`, followed by the quoted full script path and its arguments.
+`-ExecutionPolicy Bypass` applies to the launched PowerShell process and does not permanently change the workstation execution policy.
+Full paths allow these commands to run without first changing the current directory.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "N:\PPDO\BS\Records Department\Tools\desktop_archives_scraper\Orchestrator.ps1"
+```
+
+The shared launcher folder contains `Orchestrator.ps1`, `Update-Code.ps1`, `Run-App.ps1`, `Scrape-Hashes.ps1`, and `run-params.env`.
+Normal runs use `Orchestrator.ps1`, which updates local code and dependencies before invoking `Run-App.ps1`.
+Each workstation keeps its installation and credentials under `%LOCALAPPDATA%\desktop_archives_scraper` by default.
+Machine credentials belong in `app\.env`, while shared runtime settings live in `run-params.env` beside the launchers.
+
 ## Multi-Instance Runbook (Desktop + Linux)
 
 Target coexistence pattern:
@@ -51,3 +66,65 @@ For stronger desktops and stable DB latency, increase `WRITE_BATCH_SIZE` first b
 - Tesseract issues: verify `C:\Program Files\Tesseract-OCR\tesseract.exe` exists, or set `TESSERACT_CMD` to the real executable path.
 - OCR crashes: tune extractor `*_SUBPROCESS_*` and memory knobs.
 - Slow writes: increase `WRITE_BATCH_SIZE` and/or `COMMIT_INTERVAL_SECONDS` carefully.
+
+## Targeted workstation runs from a hash file
+
+Use `deployment_scripts/Scrape-Hashes.ps1` alongside the existing `Update-Code.ps1` and `run-params.env`.
+The companion launcher updates the workstation installation by default and uses its local credentials.
+It does not modify the shared runtime settings.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "N:\PPDO\BS\Records Department\Tools\desktop_archives_scraper\Scrape-Hashes.ps1" -HashFile "N:\PPDO\BS\Records Department\Tools\desktop_archives_scraper\file_hashes_image_size_failures.csv"
+```
+
+Validate the same list without launching the scraper:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "N:\PPDO\BS\Records Department\Tools\desktop_archives_scraper\Scrape-Hashes.ps1" -HashFile "N:\PPDO\BS\Records Department\Tools\desktop_archives_scraper\file_hashes_image_size_failures.csv" -PreviewOnly
+```
+
+For an extraction dry run using installed code and a higher retry threshold:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "N:\PPDO\BS\Records Department\Tools\desktop_archives_scraper\Scrape-Hashes.ps1" -HashFile "N:\PPDO\BS\Records Department\Tools\desktop_archives_scraper\file_hashes_image_size_failures.csv" -RetryThreshold 5 -SkipUpdate -DryRun
+```
+
+TXT files contain one 40-character SHA1 hash per line, with optional blank lines and `#` comment lines.
+CSV files require a `file_hash` column, or another column selected with `-HashColumn`.
+Duplicate hashes are removed, and invalid or empty inputs stop the launcher before any update or scraping.
+`-PreviewOnly` validates and prints the unique hashes without updating code or connecting to the database.
+`-DryRun` runs extraction without persisting results; it still reads the database and source files.
+`-SkipUpdate` uses the already-installed workstation code.
+
+The default `-RetryThreshold 3` includes failed files only when their attempt count is below three.
+Already successful files are skipped; this launcher never deletes existing content to force reprocessing.
+Targets are passed in batches of up to 100 to avoid Windows environment size limits.
+Each batch has a processing limit equal to its hash count and exits when no eligible targets remain.
+The count is a processing-attempt cap, not a guarantee that every requested file succeeds.
+Shared extension, target-hash, randomization, and file-count settings are overridden for this run.
+Other shared settings, including any runtime cap, remain in effect.
+The caller's environment and working directory are restored after the scraper finishes.
+The launcher stops if an update or scraper process fails, and individual file outcomes remain in the scraper logs.
+
+Example TXT contents:
+
+```text
+# Files selected for retry
+ac1e12d22782391e6e0c5781340b4b9063978e75
+4a29797bf18abd744df5f8196e457ec1645e55d8
+```
+
+Equivalent CSV contents:
+
+```csv
+file_hash
+ac1e12d22782391e6e0c5781340b4b9063978e75
+4a29797bf18abd744df5f8196e457ec1645e55d8
+```
+
+Use `-HashColumn hash` if a CSV uses `hash` instead of `file_hash` as its column header.
+Use `-LocalRoot` to select a non-default workstation installation directory.
+Use `-HashBatchSize` to select between 1 and 100 hashes per scraper process; the default is 100.
+No runtime-hours prompt is shown by this launcher.
+A configured runtime cap applies separately to each batch process.
+The file is a selection list, not a completion report; review scraper logs for files that succeeded, failed, or were ineligible.

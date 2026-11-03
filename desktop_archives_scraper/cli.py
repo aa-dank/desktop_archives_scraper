@@ -12,10 +12,6 @@ import os
 import sys
 
 from dotenv import load_dotenv
-
-# Load environment variables before importing modules that snapshot OCR and
-# subprocess settings at import time. Existing process environment values keep
-# precedence over values from a local .env file.
 load_dotenv(override=False)
 
 import click

@@ -55,6 +55,14 @@ class File(Base):
 
 class FileLocation(Base):
     __tablename__ = 'file_locations'
+    __table_args__ = (
+        Index(
+            "ix_file_locations_file_id",
+            "file_id",
+            unique=False,
+            postgresql_using="btree",
+        ),
+    )
     id = Column(Integer, primary_key=True)
     file_id = Column(Integer, ForeignKey('files.id'), nullable=False)
     file_server_directories = Column(String)

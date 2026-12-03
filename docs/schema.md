@@ -1,6 +1,8 @@
 # Schema
 
-This project uses the existing production PostgreSQL schema from `archives_scraper`.
+This project uses the shared PostgreSQL schema managed by `business_services_db`,
+matching `archives_scraper`. See the
+[canonical database reference](../../business_services_db/reference/ARCHIVES_DB_AND_FILE_SERVER_REFERENCE.md).
 
 ## Key Tables Used
 
@@ -11,6 +13,23 @@ This project uses the existing production PostgreSQL schema from `archives_scrap
 - `file_content_failures`
 - `file_date_mentions`
 - `contracts` (Included for parity with production DB schema)
+
+## File-Location Indexes
+
+The `FileLocation` model includes both file-location indexes:
+
+- `ix_file_locations_file_id`: non-unique B-tree index on `file_id`
+  (Alembic revision `21d6b8f0a4c9`).
+- `uq_file_locations_path_ci`: unique B-tree index on
+  `lower(file_server_directories), lower(filename)`
+  (Alembic revision `6f29a1c8d3e0`).
+
+Path uniqueness is independent of `file_id` and uses PostgreSQL `lower()` under
+the database collation, not Python case folding. Original path spelling and
+nullable columns are preserved; a NULL in either path component retains
+PostgreSQL's ordinary NULL-distinct unique-index behavior.
+The worker only reads file locations. These model declarations mirror the
+migrated schema; they do not execute migrations or change location writers.
 
 ## Contract Notes
 

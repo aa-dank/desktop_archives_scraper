@@ -62,6 +62,13 @@ class FileLocation(Base):
             unique=False,
             postgresql_using="btree",
         ),
+        Index(
+            "uq_file_locations_path_ci",
+            text("lower(file_server_directories)"),
+            text("lower(filename)"),
+            unique=True,
+            postgresql_using="btree",
+        ),
     )
     id = Column(Integer, primary_key=True)
     file_id = Column(Integer, ForeignKey('files.id'), nullable=False)
